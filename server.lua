@@ -50,7 +50,6 @@ RegisterCommand('limerarme', function(source, args, raw)
     metadata.partialSerial = partial
     metadata.serial = "Partiellement limé"
 
-    -- On appelle SetMetadata sans vérifier son retour (il ne renvoie rien)
     local ok, err = pcall(function()
         exports.ox_inventory:SetMetadata(playerId, 1, metadata)
     end)
@@ -59,13 +58,11 @@ RegisterCommand('limerarme', function(source, args, raw)
         return notify(playerId, 'Erreur lors de la modification de l\'arme : ' .. tostring(err), 'error')
     end
 
-    -- On retire la limeuse seulement après la modification réussie
     exports.ox_inventory:RemoveItem(playerId, 'limeuse', 1)
-
     notify(playerId, 'Numéro de série partiellement limé.', 'success')
 end, false)
 
-RegisterNetEvent("douille:pickup", function(serial, weaponLabel)
+RegisterNetEvent("douille:pickup", function(serial, weaponLabel, caliber)
     local playerId = source
     local itemName = "douille"
     local itemCount = 1
@@ -74,8 +71,14 @@ RegisterNetEvent("douille:pickup", function(serial, weaponLabel)
         serial = "Inconnu"
     end
 
+    if type(caliber) ~= "string" or caliber == "" then
+        caliber = "Inconnu"
+    end
+
     local metadata = {
         serial = serial,
+        caliber = caliber,
+        description = ("Calibre: %s"):format(caliber)
     }
 
     local canCarry = exports.ox_inventory:CanCarryItem(playerId, itemName, itemCount)

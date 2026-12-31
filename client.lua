@@ -4,6 +4,30 @@ local maxCasings = 1
 local casingsDropped = 0
 local dernierTir = 0
 
+-- Correspondance entre le nom de la munition ox_inventory et le calibre affiché
+local Calibres = {
+    ['ammo-9']         = '9mm',
+    ['ammo-rifle']     = '5.56x45',
+    ['ammo-rifle2']    = '7.62x39',
+    ['ammo-shotgun']   = '12 Gauge',
+    ['ammo-sniper']    = '7.62x51',
+    ['ammo-heavysniper']= '.50 BMG',
+    ['ammo-45']        = '.45 ACP',
+    ['ammo-50']        = '.50 AE',
+    ['ammo-44']        = '.44 Magnum',
+    ['ammo-38']        = '.38 LC',
+    ['ammo-22']        = '.22 Long Rifle',
+    ['ammo-flare']     = 'Fusée éclairante',
+    ['ammo-firework']  = 'Feu d\'artifice',
+    ['ammo-grenade']   = '40mm Explosif',
+    ['ammo-rocket']    = 'Roquette',
+    ['ammo-musket']    = '.50 Ball',
+    ['ammo-laser']     = 'Charge laser',
+    ['ammo-railgun']   = 'Charge railgun',
+    ['ammo-emp']       = 'EMP',
+    ['WEAPON_SNOWBALL']= 'Boule de neige',
+}
+
 Citizen.CreateThread(function()
     while true do
         Citizen.Wait(0)
@@ -17,7 +41,7 @@ Citizen.CreateThread(function()
 
                 if distance <= 3.0 then
                     DrawMarker(23, marker.x, marker.y, marker.z + 0.1 - 1.0, 0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.0, 0, 0, 255, 100, false, true, 2, nil, nil, false)
-                    DrawText3D(marker.x, marker.y, marker.z + 0.1, "Numéro de série: " .. marker.serial)
+                    DrawText3D(marker.x, marker.y, marker.z + 0.1, ("Numéro de série: %s | Calibre: %s"):format(marker.serial, marker.caliber or "Inconnu"))
                 end
             end
         end
@@ -32,7 +56,7 @@ Citizen.CreateThread(function()
                     Citizen.Wait(150)
                     ClearPedTasks(playerPed)
 
-                    TriggerServerEvent("douille:pickup", marker.serial, marker.weapon)
+                    TriggerServerEvent("douille:pickup", marker.serial, marker.weapon, marker.caliber)
 
                     table.remove(markers, i)
                     break
@@ -58,6 +82,9 @@ Citizen.CreateThread(function()
                 local arme = exports.ox_inventory:getCurrentWeapon()
 
                 local serial = "Inconnu"
+                local caliber = "Inconnu"
+                local weaponLabel = (arme and arme.label) or "Arme inconnue"
+
                 if arme and arme.metadata then
                     if arme.metadata.partialSerial then
                         serial = arme.metadata.partialSerial
@@ -66,14 +93,28 @@ Citizen.CreateThread(function()
                     end
                 end
 
-                local weaponLabel = (arme and arme.label) or "Arme inconnue"
+                if arme then
+                    local ammoName = arme.ammo -- ex: "ammo-9" ou "ammo-rifle"
+                    if ammoName and Calibres[ammoName] then
+                        caliber = Calibres[ammoName]
+                    elseif ammoName then
+                        caliber = ammoName
+                    end
+
+                    -- Bonus : ajoute le type de munition spéciale (AP, HP, etc.) s'il y en a
+                    local special = arme.metadata and arme.metadata.specialAmmo
+                    if special and caliber ~= "Inconnu" then
+                        caliber = ("%s (%s)"):format(caliber, special)
+                    end
+                end
 
                 table.insert(markers, {
                     x = playerCoords.x,
                     y = playerCoords.y,
                     z = playerCoords.z,
                     weapon = weaponLabel,
-                    serial = serial
+                    serial = serial,
+                    caliber = caliber
                 })
                 casingsDropped = casingsDropped + 1
             end
