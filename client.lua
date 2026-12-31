@@ -2,46 +2,7 @@ local markers = {}
 local shotCount = 0
 local maxCasings = 1
 local casingsDropped = 0
-local lastShotTime = 0
-
--- Génération d'un serial de secours si l'arme n'en possède pas (arme non enregistrée)
-local function GenerateText(num)
-    local str
-    repeat
-        str = {}
-        for i = 1, num do
-            str[i] = string.char(math.random(65, 90))
-        end
-        str = table.concat(str)
-    until str ~= 'POL' and str ~= 'EMS'
-    return str
-end
-
-local function GenerateSerial(text)
-    if text and text:len() > 3 then
-        return text
-    end
-    return ('%s%s%s'):format(math.random(100000, 999999), text == nil and GenerateText(3) or text, math.random(100000, 999999))
-end
-
--- Récupère le vrai numéro de série de l'arme équipée via ox_inventory
-local function GetWeaponSerial()
-    local weapon = exports.ox_inventory:getCurrentWeapon()
-    if weapon and weapon.metadata and weapon.metadata.serial then
-        return weapon.metadata.serial
-    end
-    return GenerateSerial(nil) -- fallback si arme sans serial
-end
-
--- Récupère le label/nom de l'arme via ox_inventory
-local function GetWeaponLabel()
-    local weapon = exports.ox_inventory:getCurrentWeapon()
-    if weapon and weapon.label then
-        return weapon.label
-    end
-    local weaponHash = GetSelectedPedWeapon(PlayerPedId())
-    return GetWeaponNameFromHash(weaponHash)
-end
+local dernierTir = 0
 
 Citizen.CreateThread(function()
     while true do
@@ -71,65 +32,59 @@ Citizen.CreateThread(function()
                     Citizen.Wait(150)
                     ClearPedTasks(playerPed)
 
-                    -- On envoie bien le serial au serveur
-                    TriggerServerEvent("douille:pickup", marker.serial)
+                    TriggerServerEvent("douille:pickup", marker.serial, marker.weapon)
 
                     table.remove(markers, i)
+                    break
                 end
             end
         end
     end
 end)
 
--- Drop des douilles (1 douille max par 12 tirs)
+-- DROP D'UNE DOUILLE TOUS LES 12 TIRS
 Citizen.CreateThread(function()
     while true do
         Citizen.Wait(0)
-        local ped = PlayerPedId()
-        if IsPedShooting(ped) then
-            local now = GetGameTimer()
-            -- Évite de compter plusieurs fois le même tir (IsPedShooting reste true plusieurs frames)
-            if now - lastShotTime >= 120 then
-                lastShotTime = now
-                shotCount = shotCount + 1
+        local playerPed = PlayerPedId()
+        local now = GetGameTimer()
 
-                if casingsDropped < maxCasings and math.random(1, 12) <= (12 - shotCount + casingsDropped) then
-                    local playerCoords = GetEntityCoords(ped)
-                    local weaponName = GetWeaponLabel()
-                    local serial = GetWeaponSerial() -- vrai serial de l'arme
+        if IsPedArmed(playerPed, 4) and IsPedShooting(playerPed) and now - dernierTir >= 80 then
+            dernierTir = now
+            shotCount = shotCount + 1
 
-                    table.insert(markers, {
-                        x = playerCoords.x,
-                        y = playerCoords.y,
-                        z = playerCoords.z,
-                        weapon = weaponName,
-                        serial = serial
-                    })
-                    casingsDropped = casingsDropped + 1
+            if casingsDropped < maxCasings and math.random(1, 12) <= (12 - shotCount + casingsDropped) then
+                local playerCoords = GetEntityCoords(playerPed)
+                local arme = exports.ox_inventory:getCurrentWeapon()
+
+                local serial = "Inconnu"
+                if arme and arme.metadata then
+                    if arme.metadata.partialSerial then
+                        serial = arme.metadata.partialSerial
+                    elseif arme.metadata.serial then
+                        serial = arme.metadata.serial
+                    end
                 end
 
-                if shotCount >= 12 then
-                    shotCount = 0
-                    casingsDropped = 0
-                end
+                local weaponLabel = (arme and arme.label) or "Arme inconnue"
+
+                table.insert(markers, {
+                    x = playerCoords.x,
+                    y = playerCoords.y,
+                    z = playerCoords.z,
+                    weapon = weaponLabel,
+                    serial = serial
+                })
+                casingsDropped = casingsDropped + 1
+            end
+
+            if shotCount >= 12 then
+                shotCount = 0
+                casingsDropped = 0
             end
         end
     end
 end)
-
-function GetWeaponNameFromHash(hash)
-    for name, weaponHash in pairs(WEAPON_HASHES) do
-        if weaponHash == hash then
-            return name
-        end
-    end
-    return "Unknown"
-end
-
-WEAPON_HASHES = {
-    ["Pistolet"] = GetHashKey("WEAPON_PISTOL"),
-    ["Lampe Torche"] = GetHashKey("WEAPON_FLASHLIGHT"),
-}
 
 function DrawText3D(x, y, z, text)
     local onScreen, _x, _y = World3dToScreen2d(x, y, z)
