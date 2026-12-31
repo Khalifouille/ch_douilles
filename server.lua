@@ -17,12 +17,10 @@ RegisterCommand('limerarme', function(source, args, raw)
     if source == 0 then return end
     local playerId = source
 
-    -- Vérifier la présence de la limeuse
     if exports.ox_inventory:GetItemCount(playerId, 'limeuse') < 1 then
         return notify(playerId, 'Vous n\'avez pas de limeuse.', 'error')
     end
 
-    -- Récupérer l'inventaire
     local inv = exports.ox_inventory:GetInventory(playerId)
     if not inv or not inv.items then
         return notify(playerId, 'Impossible de lire votre inventaire.', 'error')
@@ -33,7 +31,6 @@ RegisterCommand('limerarme', function(source, args, raw)
         return notify(playerId, 'Aucune arme dans le slot 1.', 'error')
     end
 
-    -- Vérifier que c'est une arme
     if not string.find(item.name, '^WEAPON_') then
         return notify(playerId, 'L\'objet dans le slot 1 n\'est pas une arme.', 'error')
     end
@@ -49,17 +46,20 @@ RegisterCommand('limerarme', function(source, args, raw)
     end
 
     local partial = partialSerial(originalSerial)
-
     metadata.originalSerial = originalSerial
     metadata.partialSerial = partial
     metadata.serial = "Partiellement limé"
 
-    local success = exports.ox_inventory:SetMetadata(playerId, 1, metadata)
-    if not success then
-        return notify(playerId, 'Erreur lors de la modification de l\'arme.', 'error')
+    -- On appelle SetMetadata sans vérifier son retour (il ne renvoie rien)
+    local ok, err = pcall(function()
+        exports.ox_inventory:SetMetadata(playerId, 1, metadata)
+    end)
+
+    if not ok then
+        return notify(playerId, 'Erreur lors de la modification de l\'arme : ' .. tostring(err), 'error')
     end
 
-    -- Retirer la limeuse
+    -- On retire la limeuse seulement après la modification réussie
     exports.ox_inventory:RemoveItem(playerId, 'limeuse', 1)
 
     notify(playerId, 'Numéro de série partiellement limé.', 'success')
