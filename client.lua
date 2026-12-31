@@ -4,28 +4,27 @@ local maxCasings = 1
 local casingsDropped = 0
 local dernierTir = 0
 
--- Correspondance entre le nom de la munition ox_inventory et le calibre affiché
 local Calibres = {
-    ['ammo-9']         = '9mm',
-    ['ammo-rifle']     = '5.56x45',
-    ['ammo-rifle2']    = '7.62x39',
-    ['ammo-shotgun']   = '12 Gauge',
-    ['ammo-sniper']    = '7.62x51',
+    ['ammo-9']          = '9mm',
+    ['ammo-rifle']      = '5.56x45',
+    ['ammo-rifle2']     = '7.62x39',
+    ['ammo-shotgun']    = '12 Gauge',
+    ['ammo-sniper']     = '7.62x51',
     ['ammo-heavysniper']= '.50 BMG',
-    ['ammo-45']        = '.45 ACP',
-    ['ammo-50']        = '.50 AE',
-    ['ammo-44']        = '.44 Magnum',
-    ['ammo-38']        = '.38 LC',
-    ['ammo-22']        = '.22 Long Rifle',
-    ['ammo-flare']     = 'Fusée éclairante',
-    ['ammo-firework']  = 'Feu d\'artifice',
-    ['ammo-grenade']   = '40mm Explosif',
-    ['ammo-rocket']    = 'Roquette',
-    ['ammo-musket']    = '.50 Ball',
-    ['ammo-laser']     = 'Charge laser',
-    ['ammo-railgun']   = 'Charge railgun',
-    ['ammo-emp']       = 'EMP',
-    ['WEAPON_SNOWBALL']= 'Boule de neige',
+    ['ammo-45']         = '.45 ACP',
+    ['ammo-50']         = '.50 AE',
+    ['ammo-44']         = '.44 Magnum',
+    ['ammo-38']         = '.38 LC',
+    ['ammo-22']         = '.22 Long Rifle',
+    ['ammo-flare']      = 'Fusée éclairante',
+    ['ammo-firework']   = 'Feu d\'artifice',
+    ['ammo-grenade']    = '40mm Explosif',
+    ['ammo-rocket']     = 'Roquette',
+    ['ammo-musket']     = '.50 Ball',
+    ['ammo-laser']      = 'Charge laser',
+    ['ammo-railgun']    = 'Charge railgun',
+    ['ammo-emp']        = 'EMP',
+    ['WEAPON_SNOWBALL'] = 'Boule de neige',
 }
 
 Citizen.CreateThread(function()
@@ -56,7 +55,7 @@ Citizen.CreateThread(function()
                     Citizen.Wait(150)
                     ClearPedTasks(playerPed)
 
-                    TriggerServerEvent("douille:pickup", marker.serial, marker.weapon, marker.caliber)
+                    TriggerServerEvent("douille:pickup", marker.serial, marker.weapon, marker.caliber, marker.ballistic)
 
                     table.remove(markers, i)
                     break
@@ -83,6 +82,7 @@ Citizen.CreateThread(function()
 
                 local serial = "Inconnu"
                 local caliber = "Inconnu"
+                local ballistic = nil
                 local weaponLabel = (arme and arme.label) or "Arme inconnue"
 
                 if arme and arme.metadata then
@@ -91,21 +91,30 @@ Citizen.CreateThread(function()
                     elseif arme.metadata.serial then
                         serial = arme.metadata.serial
                     end
+                    ballistic = arme.metadata.ballistic_id
                 end
 
                 if arme then
-                    local ammoName = arme.ammo -- ex: "ammo-9" ou "ammo-rifle"
+                    local ammoName = arme.ammo
                     if ammoName and Calibres[ammoName] then
                         caliber = Calibres[ammoName]
                     elseif ammoName then
                         caliber = ammoName
                     end
 
-                    -- Bonus : ajoute le type de munition spéciale (AP, HP, etc.) s'il y en a
                     local special = arme.metadata and arme.metadata.specialAmmo
                     if special and caliber ~= "Inconnu" then
                         caliber = ("%s (%s)"):format(caliber, special)
                     end
+
+                    -- Fallback : si l'arme n'a pas encore de ballistic_id (ancienne arme), on le demande au serveur
+                    if not ballistic and arme.slot then
+                        ballistic = lib.callback.await('ch_douilles:getBallisticId', false, arme.slot)
+                    end
+                end
+
+                if not ballistic then
+                    ballistic = "Non déterminée"
                 end
 
                 table.insert(markers, {
@@ -114,7 +123,8 @@ Citizen.CreateThread(function()
                     z = playerCoords.z,
                     weapon = weaponLabel,
                     serial = serial,
-                    caliber = caliber
+                    caliber = caliber,
+                    ballistic = ballistic
                 })
                 casingsDropped = casingsDropped + 1
             end
