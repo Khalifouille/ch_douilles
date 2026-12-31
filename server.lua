@@ -1,22 +1,29 @@
-RegisterNetEvent("douille:pickup", function()
+RegisterNetEvent("douille:pickup", function(serial)
     local playerId = source
-    -- print(("[Serveur] L'événement 'douille:pickup' a été déclenché par le joueur %d."):format(playerId))
-    
     local itemName = "douille"
     local itemCount = 1
 
-    local canCarry = exports.ox_inventory:CanCarryItem(playerId, itemName, itemCount)
-    -- print(("[Serveur] Peut porter l'item : %s"):format(tostring(canCarry)))
+    -- Préparation des métadonnées de la douille
+    local metadata = {}
+    if type(serial) == "string" and #serial > 0 then
+        serial = serial:sub(1, 32) -- sécurité
+        metadata.serial = serial
+    end
+
+    local canCarry = exports.ox_inventory:CanCarryItem(playerId, itemName, itemCount, metadata)
 
     if canCarry then
-        local success, response = exports.ox_inventory:AddItem(playerId, itemName, itemCount)
-        if success then
-            -- print(("[Serveur] Le joueur %d a reçu 1 douille."):format(playerId))
-        else
-            -- print(("[Serveur] Échec de l'ajout de l'item : %s"):format(response or "Raison inconnue"))
+        local success, response = exports.ox_inventory:AddItem(playerId, itemName, itemCount, metadata)
+        if not success then
+            TriggerClientEvent("ox_lib:notify", playerId, {
+                type = "error",
+                description = "Impossible de récupérer la douille : " .. tostring(response or "inventaire plein")
+            })
         end
     else
-        -- print(("[Serveur] Le joueur %d ne peut pas porter l'item %s."):format(playerId, itemName))
-        TriggerClientEvent("esx:showNotification", playerId, "Vous ne pouvez pas porter plus de ~r~douilles~s~.")
+        TriggerClientEvent("ox_lib:notify", playerId, {
+            type = "error",
+            description = "Vous ne pouvez pas porter plus de douilles."
+        })
     end
 end)
